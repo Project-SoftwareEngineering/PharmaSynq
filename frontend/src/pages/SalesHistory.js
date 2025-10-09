@@ -133,15 +133,13 @@ const SalesHistory = () => {
                                             >
                                                 <EyeIcon className="h-4 w-4" />
                                             </button>
-                                            {sale.pdf_path && (
-                                                <button
-                                                    onClick={() => window.open(`/bills/${sale.pdf_path}`, '_blank')}
-                                                    className="text-green-600 hover:text-green-900"
-                                                    title="Download Bill"
-                                                >
-                                                    <DocumentArrowDownIcon className="h-4 w-4" />
-                                                </button>
-                                            )}
+                                            <button
+                                                onClick={() => window.open(`http://localhost:8000/api/sales/${sale.id}/download-bill`, '_blank')}
+                                                className="text-green-600 hover:text-green-900"
+                                                title="Download Bill"
+                                            >
+                                                <DocumentArrowDownIcon className="h-4 w-4" />
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
@@ -262,14 +260,12 @@ const SalesHistory = () => {
                                 >
                                     Close
                                 </button>
-                                {selectedSale.pdf_path && (
-                                    <button
-                                        onClick={() => window.open(`/bills/${selectedSale.pdf_path}`, '_blank')}
-                                        className="btn-primary"
-                                    >
-                                        Download Bill
-                                    </button>
-                                )}
+                                <button
+                                    onClick={() => window.open(`http://localhost:8000/api/sales/${selectedSale.id}/download-bill`, '_blank')}
+                                    className="btn-primary"
+                                >
+                                    Download Bill
+                                </button>
                             </div>
                         </div>
                     </div>

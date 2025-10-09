@@ -63,6 +63,30 @@ const Inventory = () => {
         }
     };
 
+    const handleEditSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            setLoading(true);
+            await medicineService.update(editingMedicine.id, {
+                medicine_name: editingMedicine.medicine_name,
+                salt_name: editingMedicine.salt_name,
+                mrp: editingMedicine.mrp,
+                quantity_in_stock: editingMedicine.quantity_in_stock,
+                manufacturer: editingMedicine.manufacturer,
+                expiry_date: editingMedicine.expiry_date,
+                is_prescription_required: editingMedicine.is_prescription_required
+            });
+            toast.success('Medicine updated successfully');
+            setEditingMedicine(null);
+            fetchMedicines();
+        } catch (error) {
+            toast.error('Failed to update medicine');
+            console.error('Error updating medicine:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const getStockStatus = (medicine) => {
         if (medicine.quantity_in_stock === 0) {
             return { status: 'out-of-stock', color: 'text-red-600', bg: 'bg-red-100' };
@@ -179,6 +203,9 @@ const Inventory = () => {
                                     Expiry
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Prescription
+                                </th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Status
                                 </th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -225,12 +252,16 @@ const Inventory = () => {
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
+                                            <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                                                medicine.is_prescription_required 
+                                                    ? 'bg-red-100 text-red-800' 
+                                                    : 'bg-green-100 text-green-800'
+                                            }`}>
+                                                {medicine.is_prescription_required ? 'Prescription Required' : 'Over the Counter'}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 whitespace-nowrap">
                                             <div className="flex items-center space-x-2">
-                                                {medicine.is_prescription_required && (
-                                                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                                                        Rx Required
-                                                    </span>
-                                                )}
                                                 {stockStatus.status === 'low-stock' && (
                                                     <ExclamationTriangleIcon className="h-4 w-4 text-yellow-500" />
                                                 )}
@@ -267,6 +298,147 @@ const Inventory = () => {
                     )}
                 </div>
             </div>
+
+            {/* Edit Medicine Modal */}
+            {editingMedicine && (
+                <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+                    <div className="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                        <div className="mt-3">
+                            <h3 className="text-lg font-medium text-gray-900 mb-4">
+                                Edit Medicine
+                            </h3>
+                            <form onSubmit={(e) => handleEditSubmit(e)}>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Medicine Name *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="input-field"
+                                            value={editingMedicine.medicine_name || ''}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                medicine_name: e.target.value
+                                            })}
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Salt Name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="input-field"
+                                            value={editingMedicine.salt_name || ''}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                salt_name: e.target.value
+                                            })}
+                                            placeholder="e.g., Paracetamol"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            MRP (₹) *
+                                        </label>
+                                        <input
+                                            type="number"
+                                            className="input-field"
+                                            value={editingMedicine.mrp || ''}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                mrp: parseFloat(e.target.value) || 0
+                                            })}
+                                            min="0"
+                                            step="0.01"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Quantity in Stock *
+                                        </label>
+                                        <input
+                                            type="number"
+                                            className="input-field"
+                                            value={editingMedicine.quantity_in_stock || ''}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                quantity_in_stock: parseInt(e.target.value) || 0
+                                            })}
+                                            min="0"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Manufacturer
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="input-field"
+                                            value={editingMedicine.manufacturer || ''}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                manufacturer: e.target.value
+                                            })}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Expiry Date *
+                                        </label>
+                                        <input
+                                            type="date"
+                                            className="input-field"
+                                            value={editingMedicine.expiry_date || ''}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                expiry_date: e.target.value
+                                            })}
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Prescription Required
+                                        </label>
+                                        <select
+                                            className="input-field"
+                                            value={editingMedicine.is_prescription_required ? 'true' : 'false'}
+                                            onChange={(e) => setEditingMedicine({
+                                                ...editingMedicine,
+                                                is_prescription_required: e.target.value === 'true'
+                                            })}
+                                        >
+                                            <option value="false">No - Over the Counter</option>
+                                            <option value="true">Yes - Prescription Required</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div className="flex justify-end space-x-3 mt-6">
+                                    <button
+                                        type="button"
+                                        onClick={() => setEditingMedicine(null)}
+                                        className="btn-secondary"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="btn-primary"
+                                        disabled={loading}
+                                    >
+                                        {loading ? 'Saving...' : 'Save Changes'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

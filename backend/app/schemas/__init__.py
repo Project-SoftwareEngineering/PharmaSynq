@@ -134,6 +134,7 @@ class WholesalerBill(WholesalerBillBase):
 # OCR Result Schema
 class OCRResult(BaseModel):
     medicine_name: str
+    salt_name: Optional[str] = None
     batch_no: str
     quantity: int
     cost_price_without_tax: float
@@ -142,6 +143,7 @@ class OCRResult(BaseModel):
     expiry_date: date
     manufacturer: Optional[str] = None
     wholesaler_name: Optional[str] = None
+    is_prescription_required: Optional[bool] = False
 
 class OCRExtractedData(BaseModel):
     medicines: List[OCRResult]

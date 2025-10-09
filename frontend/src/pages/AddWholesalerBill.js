@@ -266,6 +266,18 @@ const AddWholesalerBill = () => {
                                             </div>
                                             <div>
                                                 <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    Salt Name
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    className="input-field"
+                                                    value={medicine.salt_name || ''}
+                                                    onChange={(e) => handleEditMedicine(index, 'salt_name', e.target.value)}
+                                                    placeholder="e.g., Paracetamol"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
                                                     Batch Number *
                                                 </label>
                                                 <input
@@ -351,6 +363,19 @@ const AddWholesalerBill = () => {
                                                     value={medicine.manufacturer || ''}
                                                     onChange={(e) => handleEditMedicine(index, 'manufacturer', e.target.value)}
                                                 />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                                    Prescription Required
+                                                </label>
+                                                <select
+                                                    className="input-field"
+                                                    value={medicine.is_prescription_required ? 'true' : 'false'}
+                                                    onChange={(e) => handleEditMedicine(index, 'is_prescription_required', e.target.value === 'true')}
+                                                >
+                                                    <option value="false">No - Over the Counter</option>
+                                                    <option value="true">Yes - Prescription Required</option>
+                                                </select>
                                             </div>
                                         </div>
                                     </div>

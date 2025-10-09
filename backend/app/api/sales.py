@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 from datetime import datetime, timedelta
 import os
@@ -146,16 +146,22 @@ def create_sale(
         pdf_path = os.path.join("generated_bills", pdf_filename)
         os.makedirs("generated_bills", exist_ok=True)
         
-        # Refresh sale with items for PDF generation
-        db.refresh(db_sale)
+        # Query sale with all relationships for PDF generation
+        sale_with_relations = db.query(Sale).options(
+            joinedload(Sale.sales_items).joinedload(SalesItem.medicine),
+            joinedload(Sale.sold_by_user)
+        ).filter(Sale.id == db_sale.id).first()
         
-        pdf_generator.generate_bill(db_sale, pdf_path)
-        db_sale.pdf_path = pdf_path
-        db.commit()
+        if sale_with_relations:
+            pdf_generator.generate_bill(sale_with_relations, pdf_path)
+            db_sale.pdf_path = pdf_path
+            db.commit()
         
     except Exception as e:
         # Don't fail the sale if PDF generation fails
         print(f"PDF generation failed: {str(e)}")
+        import traceback
+        traceback.print_exc()
     
     return db_sale
 
@@ -262,3 +268,50 @@ def get_today_sales_stats(
         "total_revenue": total_revenue,
         "average_sale_value": total_revenue / total_sales if total_sales > 0 else 0
     }
+
+@router.get("/{sale_id}/download-bill")
+def download_bill(
+    sale_id: int,
+    db: Session = Depends(get_db)
+    # current_user: User = Depends(get_current_active_user)  # Disabled for simple auth
+):
+    """Download PDF bill for a sale"""
+    from fastapi.responses import FileResponse
+    
+    # Get sale
+    sale = db.query(Sale).filter(Sale.id == sale_id).first()
+    if not sale:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Sale not found"
+        )
+    
+    # Check if PDF exists
+    if not sale.pdf_path or not os.path.exists(sale.pdf_path):
+        # Regenerate PDF if missing
+        try:
+            pdf_filename = f"bill_{sale.invoice_no}.pdf"
+            pdf_path = os.path.join("generated_bills", pdf_filename)
+            os.makedirs("generated_bills", exist_ok=True)
+            
+            # Query sale with all relationships for PDF generation
+            sale_with_relations = db.query(Sale).options(
+                joinedload(Sale.sales_items).joinedload(SalesItem.medicine),
+                joinedload(Sale.sold_by_user)
+            ).filter(Sale.id == sale.id).first()
+            
+            if sale_with_relations:
+                pdf_generator.generate_bill(sale_with_relations, pdf_path)
+                sale.pdf_path = pdf_path
+                db.commit()
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to generate PDF: {str(e)}"
+            )
+    
+    return FileResponse(
+        path=sale.pdf_path,
+        filename=f"bill_{sale.invoice_no}.pdf",
+        media_type='application/pdf'
+    )

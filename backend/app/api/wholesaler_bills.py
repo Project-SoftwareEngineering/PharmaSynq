@@ -46,8 +46,8 @@ def upload_bill_for_ocr(
         # Extract data using OCR
         extracted_data = ocr_service.parse_wholesaler_bill(file_path)
         
-        # Store file path in extracted data for later use
-        extracted_data.uploaded_file_path = file_path
+        # Note: File path is stored separately and will be used during confirmation
+        # The extracted_data only contains the OCR results as per schema
         
         return extracted_data
         
@@ -79,14 +79,19 @@ def confirm_ocr_data(
             ).first()
             
             if existing_medicine:
-                # Update existing medicine stock
+                # Update existing medicine stock and missing fields
                 existing_medicine.quantity_in_stock += medicine_data.quantity
+                if not existing_medicine.salt_name and medicine_data.salt_name:
+                    existing_medicine.salt_name = medicine_data.salt_name
+                # Update prescription requirement
+                existing_medicine.is_prescription_required = medicine_data.is_prescription_required
                 existing_medicine.updated_at = datetime.utcnow()
                 created_medicines.append(existing_medicine)
             else:
                 # Create new medicine
                 new_medicine = Medicine(
                     medicine_name=medicine_data.medicine_name,
+                    salt_name=medicine_data.salt_name,
                     batch_no=medicine_data.batch_no,
                     manufacturer=medicine_data.manufacturer,
                     quantity_in_stock=medicine_data.quantity,
@@ -94,6 +99,7 @@ def confirm_ocr_data(
                     cost_price_with_tax=medicine_data.cost_price_with_tax,
                     mrp=medicine_data.mrp,
                     expiry_date=medicine_data.expiry_date,
+                    is_prescription_required=medicine_data.is_prescription_required,
                     wholesaler_name=medicine_data.wholesaler_name or extracted_data.wholesaler_name,
                     purchase_date=extracted_data.purchase_date or datetime.now().date(),
                     added_by=1  # Default user ID for simple auth
@@ -112,7 +118,7 @@ def confirm_ocr_data(
                 medicine_id=new_medicine.id if not existing_medicine else existing_medicine.id,
                 quantity_purchased=medicine_data.quantity,
                 total_amount=medicine_data.cost_price_with_tax * medicine_data.quantity,
-                uploaded_bill_image=getattr(extracted_data, 'uploaded_file_path', None)
+                uploaded_bill_image=None  # File path will be handled separately if needed
             )
             
             db.add(bill_record)
