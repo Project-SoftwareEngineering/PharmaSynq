@@ -138,8 +138,13 @@ export const wholesalerBillService = {
         return response.data;
     },
 
-    confirmOCRData: async (extractedData) => {
-        const response = await api.post('/wholesaler-bills/confirm-ocr', extractedData);
+    confirmOCRData: async (extractedData, force = false) => {
+        const response = await api.post(`/wholesaler-bills/confirm-ocr?force=${force}`, extractedData);
+        return response.data;
+    },
+
+    checkDuplicate: async (billNo) => {
+        const response = await api.get(`/wholesaler-bills/check-duplicate/${billNo}`);
         return response.data;
     },
 
@@ -214,6 +219,37 @@ export const dashboardService = {
 
     getMonthlyRevenue: async (months = 12) => {
         const response = await api.get(`/dashboard/monthly-revenue?months=${months}`);
+        return response.data;
+    }
+};
+
+export const analyticsService = {
+    getProfitAnalysis: async (startDate, endDate) => {
+        const params = new URLSearchParams();
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+
+        const response = await api.get(`/analytics/profit-analysis?${params.toString()}`);
+        return response.data;
+    },
+
+    getSalesTrends: async (period = 'daily', days = 30) => {
+        const response = await api.get(`/analytics/sales-trends?period=${period}&days=${days}`);
+        return response.data;
+    },
+
+    getInventoryValue: async () => {
+        const response = await api.get('/analytics/inventory-value');
+        return response.data;
+    },
+
+    getPurchaseAnalysis: async (days = 30) => {
+        const response = await api.get(`/analytics/purchase-analysis?days=${days}`);
+        return response.data;
+    },
+
+    getPerformanceMetrics: async () => {
+        const response = await api.get('/analytics/performance-metrics');
         return response.data;
     }
 };

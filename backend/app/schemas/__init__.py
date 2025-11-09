@@ -150,6 +150,9 @@ class OCRExtractedData(BaseModel):
     bill_no: Optional[str] = None
     wholesaler_name: Optional[str] = None
     purchase_date: Optional[date] = None
+    is_duplicate: Optional[bool] = False
+    duplicate_info: Optional[dict] = None
+    uploaded_file_path: Optional[str] = None
 
 # Expiry Database Schemas
 class ExpiryDatabaseBase(BaseModel):

@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 import os
 from app.database import engine
 from app.models import Base
-from app.api import medicines, sales, wholesaler_bills, notifications, dashboard, simple_auth
+from app.api import medicines, sales, wholesaler_bills, notifications, dashboard, simple_auth, analytics
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -42,6 +42,7 @@ app.include_router(sales.router, prefix="/api/sales", tags=["Sales"])
 app.include_router(wholesaler_bills.router, prefix="/api/wholesaler-bills", tags=["Wholesaler Bills"])
 app.include_router(notifications.router, prefix="/api/notifications", tags=["Notifications"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["Dashboard"])
+app.include_router(analytics.router, prefix="/api/analytics", tags=["Analytics"])
 
 @app.get("/")
 def read_root():

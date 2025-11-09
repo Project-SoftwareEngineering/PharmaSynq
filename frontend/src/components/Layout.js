@@ -10,7 +10,8 @@ import {
     ShoppingCartIcon,
     DocumentPlusIcon,
     ClockIcon,
-    UserCircleIcon
+    UserCircleIcon,
+    ChartBarIcon
 } from '@heroicons/react/24/outline';
 import useAuthStore from '../store/authStore';
 
@@ -20,6 +21,7 @@ const navigation = [
     { name: 'Sales', href: '/sales', icon: ShoppingCartIcon },
     { name: 'Add Bill', href: '/add-bill', icon: DocumentPlusIcon },
     { name: 'Sales History', href: '/sales-history', icon: ClockIcon },
+    { name: 'Analytics', href: '/analytics', icon: ChartBarIcon },
     { name: 'Notifications', href: '/notifications', icon: BellIcon },
 ];
 

@@ -7,17 +7,27 @@ logger = logging.getLogger(__name__)
 
 @celery_app.task
 def check_expiry_notifications():
-    """Celery task to check for expiry notifications"""
+    """Celery task to check for expiry notifications - runs weekly on Sunday"""
     try:
         db = SessionLocal()
         notification_service = NotificationService(db)
         
-        result = notification_service.check_expiry_alerts(days_ahead=30)
+        # Check for medicines expiring soon (next 30 days)
+        expiring_soon = notification_service.check_expiry_alerts(days_ahead=30)
+        
+        # Also check for already expired medicines
+        expired = notification_service.check_expired_medicines()
         
         db.close()
         
-        logger.info(f"Expiry check completed: {len(result)} notifications created")
-        return {"status": "success", "notifications_created": len(result)}
+        total = len(expiring_soon) + len(expired)
+        logger.info(f"Expiry check completed: {total} notifications created ({len(expiring_soon)} expiring soon, {len(expired)} expired)")
+        return {
+            "status": "success", 
+            "notifications_created": total,
+            "expiring_soon": len(expiring_soon),
+            "expired": len(expired)
+        }
         
     except Exception as e:
         logger.error(f"Error in expiry notification task: {str(e)}")

@@ -7,12 +7,15 @@ import {
 } from '@heroicons/react/24/outline';
 import { wholesalerBillService } from '../services';
 import { toast } from 'react-hot-toast';
+import DuplicateBillModal from '../components/DuplicateBillModal';
 
 const AddWholesalerBill = () => {
     const [file, setFile] = useState(null);
     const [extractedData, setExtractedData] = useState(null);
     const [loading, setLoading] = useState(false);
     const [step, setStep] = useState(1); // 1: Upload, 2: Review, 3: Confirm
+    const [showDuplicateModal, setShowDuplicateModal] = useState(false);
+    const [duplicateInfo, setDuplicateInfo] = useState(null);
 
     const handleFileUpload = async (selectedFile) => {
         if (!selectedFile) return;
@@ -34,8 +37,16 @@ const AddWholesalerBill = () => {
             setLoading(true);
             const data = await wholesalerBillService.uploadForOCR(selectedFile);
             setExtractedData(data);
-            setStep(2);
-            toast.success('Data extracted successfully! Please review and confirm.');
+
+            // Check if duplicate bill detected
+            if (data.is_duplicate && data.duplicate_info) {
+                setDuplicateInfo(data.duplicate_info);
+                setShowDuplicateModal(true);
+                toast.warning('Duplicate bill detected! Please review the warning.');
+            } else {
+                setStep(2);
+                toast.success('Data extracted successfully! Please review and confirm.');
+            }
         } catch (error) {
             toast.error(error.response?.data?.detail || 'Failed to process file');
             console.error('OCR upload error:', error);
@@ -44,18 +55,46 @@ const AddWholesalerBill = () => {
         }
     };
 
-    const handleConfirmData = async () => {
+    const handleDuplicateConfirm = () => {
+        // User confirmed to proceed with duplicate
+        setShowDuplicateModal(false);
+        setStep(2);
+        toast.success('Data extracted successfully! Please review and confirm.');
+    };
+
+    const handleDuplicateCancel = () => {
+        // User cancelled, reset form
+        setShowDuplicateModal(false);
+        setDuplicateInfo(null);
+        resetForm();
+        toast.info('Upload cancelled. You can upload a different bill.');
+    };
+
+    const handleConfirmData = async (forceDuplicate = false) => {
         try {
             setLoading(true);
-            const result = await wholesalerBillService.confirmOCRData(extractedData);
+            const result = await wholesalerBillService.confirmOCRData(extractedData, forceDuplicate);
             setStep(3);
             toast.success(`Successfully processed! ${result.medicines_created} medicines added, ${result.medicines_updated} updated.`);
         } catch (error) {
-            toast.error(error.response?.data?.detail || 'Failed to save data');
-            console.error('Confirm data error:', error);
+            // Check if it's a duplicate error from backend
+            if (error.response?.status === 409 && error.response?.data?.detail?.error === 'duplicate_bill') {
+                setDuplicateInfo(error.response.data.detail);
+                setShowDuplicateModal(true);
+                toast.warning('Duplicate bill detected! Please confirm to proceed.');
+            } else {
+                toast.error(error.response?.data?.detail || 'Failed to save data');
+                console.error('Confirm data error:', error);
+            }
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleConfirmWithForce = () => {
+        // User confirmed to proceed with duplicate from the modal during confirmation
+        setShowDuplicateModal(false);
+        handleConfirmData(true);
     };
 
     const handleEditMedicine = (index, field, value) => {
@@ -82,6 +121,8 @@ const AddWholesalerBill = () => {
         setFile(null);
         setExtractedData(null);
         setStep(1);
+        setShowDuplicateModal(false);
+        setDuplicateInfo(null);
     };
 
     if (step === 3) {
@@ -108,6 +149,14 @@ const AddWholesalerBill = () => {
 
     return (
         <div className="max-w-4xl mx-auto space-y-6">
+            {/* Duplicate Bill Modal */}
+            <DuplicateBillModal
+                isOpen={showDuplicateModal}
+                onClose={step === 1 ? handleDuplicateCancel : () => setShowDuplicateModal(false)}
+                onConfirm={step === 1 ? handleDuplicateConfirm : handleConfirmWithForce}
+                duplicateInfo={duplicateInfo}
+            />
+
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">Add Wholesaler Bill</h1>

@@ -10,6 +10,7 @@ import Sales from './pages/Sales';
 import AddWholesalerBill from './pages/AddWholesalerBill';
 import SalesHistory from './pages/SalesHistory';
 import Notifications from './pages/Notifications';
+import Analytics from './pages/Analytics';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function App() {
@@ -38,6 +39,7 @@ function App() {
                         <Route path="add-bill" element={<AddWholesalerBill />} />
                         <Route path="sales-history" element={<SalesHistory />} />
                         <Route path="notifications" element={<Notifications />} />
+                        <Route path="analytics" element={<Analytics />} />
                     </Route>
                 </Routes>
             </Router>

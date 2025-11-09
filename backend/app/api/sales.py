@@ -4,18 +4,22 @@ from typing import List
 from datetime import datetime, timedelta
 import os
 import uuid
+import logging
 from app.database import get_db
-from app.models import Medicine, Sale, SalesItem, Prescription, User
+from app.models import Medicine, Sale, SalesItem, Prescription, User, Notification
 from app.schemas import (
     Sale as SaleSchema,
     SaleCreate,
-    SalesItem as SalesItemSchema
+    SalesItem as SalesItemSchema,
+    NotificationCreate,
+    NotificationType
 )
 # from app.utils.auth import get_current_active_user  # Disabled for simple auth
 from app.services.pdf_service import pdf_generator
 from app.services.notification_service import get_notification_service
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 def generate_invoice_number() -> str:
     """Generate unique invoice number"""
@@ -133,10 +137,34 @@ def create_sale(
         # Update medicine stock
         medicine.quantity_in_stock -= item_data.quantity_sold
         
-        # Check if stock is low and trigger notification
+        # Safety check: ensure stock doesn't go negative (race condition protection)
+        if medicine.quantity_in_stock < 0:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Stock became negative for {medicine.medicine_name}. Possible race condition. Please try again."
+            )
+        
+        # Check if THIS SPECIFIC MEDICINE is now low on stock and trigger notification immediately
         if medicine.quantity_in_stock <= 10:
             notification_service = get_notification_service(db)
-            notification_service.check_low_stock_alerts(threshold=10)
+            # Check for low stock for this specific medicine
+            existing_notification = db.query(Notification).filter(
+                Notification.medicine_id == medicine.id,
+                Notification.type == 'low_stock',
+                Notification.created_at >= datetime.now() - timedelta(hours=24)  # Within last 24 hours
+            ).first()
+            
+            # Only create notification if no recent one exists
+            if not existing_notification:
+                message = f"Low stock alert: '{medicine.medicine_name}' (Batch: {medicine.batch_no}) has only {medicine.quantity_in_stock} units remaining after recent sale."
+                notification_data = NotificationCreate(
+                    type=NotificationType.LOW_STOCK,
+                    message=message,
+                    medicine_id=medicine.id
+                )
+                notification_service.create_notification(notification_data)
+                logger.info(f"Low stock notification created for medicine ID {medicine.id}")
     
     db.commit()
     

@@ -1,0 +1,81 @@
+{
+  "prescription_id": "RX-20251013-001",
+  "date_issued": "2025-10-13",
+  "valid_until": "2025-11-12",
+  "doctor": {
+    "name": "Dr. Rajesh Kumar",
+    "qualification": "MBBS, MD (Internal Medicine)",
+    "registration_number": "MH-12345",
+    "clinic": "City Medical Center",
+    "address": "456 Health Street, Mumbai - 400001",
+    "phone": "+91-22-1234-5678",
+    "email": "dr.rajesh@citymedical.com"
+  },
+  "patient": {
+    "name": "Mr. Amit Sharma",
+    "age": 45,
+    "gender": "Male",
+    "address": "789 Residential Complex, Andheri West, Mumbai - 400053"
+  },
+  "diagnosis": [
+    "Type 2 Diabetes Mellitus (controlled)",
+    "Mild upper respiratory tract infection",
+    "Tension headache"
+  ],
+  "chief_complaint": "Patient presents with diabetes management follow-up, mild fever, and headache.",
+  "prescribed_medicines": [
+    {
+      "serial_number": 1,
+      "medicine_name": "Glycomet 500mg Tablet",
+      "generic_name": "Metformin HCl",
+      "salt_name": "Metformin",
+      "dosage": "500mg",
+      "frequency": "Twice daily",
+      "duration": "30 days",
+      "quantity_prescribed": 60,
+      "instructions": "Take after meals with water",
+      "is_prescription_required": true,
+      "indication": "Diabetes management"
+    },
+    {
+      "serial_number": 2,
+      "medicine_name": "Amoxil 250mg Capsule",
+      "generic_name": "Amoxicillin",
+      "salt_name": "Amoxicillin",
+      "dosage": "250mg",
+      "frequency": "Three times daily",
+      "duration": "7 days",
+      "quantity_prescribed": 21,
+      "instructions": "Take before meals, complete full course",
+      "is_prescription_required": true,
+      "indication": "Respiratory tract infection"
+    },
+    {
+      "serial_number": 3,
+      "medicine_name": "Crocin 500mg Tablet",
+      "generic_name": "Paracetamol",
+      "salt_name": "Paracetamol",
+      "dosage": "500mg",
+      "frequency": "As needed (max 4 times/day)",
+      "duration": "5 days",
+      "quantity_prescribed": 20,
+      "instructions": "Take for fever/headache only",
+      "is_prescription_required": false,
+      "indication": "Fever and headache relief"
+    }
+  ],
+  "general_instructions": [
+    "Take medications as prescribed",
+    "Monitor blood glucose levels daily",
+    "Complete the antibiotic course even if symptoms improve",
+    "Avoid alcohol while taking medications",
+    "Return for follow-up after 15 days",
+    "Contact immediately if any adverse reactions occur"
+  ],
+  "follow_up_date": "2025-10-28",
+  "prescription_type": "Regular",
+  "total_medicines": 3,
+  "contains_controlled_drugs": true,
+  "digital_signature": "DR_RAJESH_KUMAR_MH12345_20251013",
+  "verification_code": "VRF-2025-10-13-001"
+}
