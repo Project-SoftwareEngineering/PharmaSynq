@@ -42,7 +42,8 @@ const AddWholesalerBill = () => {
             if (data.is_duplicate && data.duplicate_info) {
                 setDuplicateInfo(data.duplicate_info);
                 setShowDuplicateModal(true);
-                toast.warning('Duplicate bill detected! Please review the warning.');
+                toast.warning('Duplicate bill detected!');
+                // Do not proceed to step 2 - user must click OK to close modal
             } else {
                 setStep(2);
                 toast.success('Data extracted successfully! Please review and confirm.');
@@ -55,19 +56,12 @@ const AddWholesalerBill = () => {
         }
     };
 
-    const handleDuplicateConfirm = () => {
-        // User confirmed to proceed with duplicate
-        setShowDuplicateModal(false);
-        setStep(2);
-        toast.success('Data extracted successfully! Please review and confirm.');
-    };
-
     const handleDuplicateCancel = () => {
-        // User cancelled, reset form
+        // User clicked OK on duplicate modal, reset form
         setShowDuplicateModal(false);
         setDuplicateInfo(null);
         resetForm();
-        toast.info('Upload cancelled. You can upload a different bill.');
+        toast('Upload cancelled. You can upload a different bill.');
     };
 
     const handleConfirmData = async (forceDuplicate = false) => {
@@ -89,12 +83,6 @@ const AddWholesalerBill = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const handleConfirmWithForce = () => {
-        // User confirmed to proceed with duplicate from the modal during confirmation
-        setShowDuplicateModal(false);
-        handleConfirmData(true);
     };
 
     const handleEditMedicine = (index, field, value) => {
@@ -152,8 +140,7 @@ const AddWholesalerBill = () => {
             {/* Duplicate Bill Modal */}
             <DuplicateBillModal
                 isOpen={showDuplicateModal}
-                onClose={step === 1 ? handleDuplicateCancel : () => setShowDuplicateModal(false)}
-                onConfirm={step === 1 ? handleDuplicateConfirm : handleConfirmWithForce}
+                onClose={handleDuplicateCancel}
                 duplicateInfo={duplicateInfo}
             />
 

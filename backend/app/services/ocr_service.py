@@ -1,10 +1,11 @@
 import pytesseract
 from PIL import Image
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional
 import os
 from app.schemas import OCRResult, OCRExtractedData
+import json
 
 # Configure Tesseract path (adjust for your system)
 # pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
@@ -15,6 +16,20 @@ try:
     PDF_SUPPORT = True
 except ImportError:
     PDF_SUPPORT = False
+
+# Try to import Gemini AI
+try:
+    import google.generativeai as genai
+    from dotenv import load_dotenv
+    load_dotenv()
+    GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
+    if GEMINI_API_KEY and GEMINI_API_KEY != 'your-gemini-api-key-here':
+        genai.configure(api_key=GEMINI_API_KEY)
+        GEMINI_AVAILABLE = True
+    else:
+        GEMINI_AVAILABLE = False
+except ImportError:
+    GEMINI_AVAILABLE = False
 
 class OCRService:
     def __init__(self):
@@ -27,6 +42,153 @@ class OCRService:
             'manufacturer': r'MFG[:\s]*([A-Z][A-Za-z\s&]+)',
             'cost_price': r'RATE[:\s]*Rs?[.\s]*(\d+(?:\.\d{2})?)'
         }
+    
+    def extract_with_gemini(self, file_path: str) -> Optional[dict]:
+        """Use Gemini AI to extract data from wholesaler bill"""
+        if not GEMINI_AVAILABLE:
+            print("Gemini AI not available - API key not configured")
+            return None
+            
+        try:
+            # Initialize Gemini model with generation config (your working format)
+            generation_config = {"temperature": 0.9, "top_p": 1, "top_k": 1, "max_output_tokens": 4096}
+            model = genai.GenerativeModel("gemini-2.5-flash", generation_config=generation_config)
+            
+            # Open and prepare the image
+            file_extension = os.path.splitext(file_path)[1].lower()
+            
+            if file_extension == '.pdf':
+                # For PDF, try to convert or upload PDF directly to Gemini
+                try:
+                    if PDF_SUPPORT:
+                        pages = pdf2image.convert_from_path(file_path)
+                        if pages:
+                            image = pages[0]
+                        else:
+                            # If pdf2image fails, upload PDF directly (Gemini supports PDFs)
+                            import google.generativeai as genai_file
+                            uploaded_file = genai_file.upload_file(file_path)
+                            image = uploaded_file
+                    else:
+                        # Upload PDF directly to Gemini (it can read PDFs natively)
+                        import google.generativeai as genai_file
+                        uploaded_file = genai_file.upload_file(file_path)
+                        image = uploaded_file
+                except Exception as pdf_error:
+                    print(f"PDF conversion error: {pdf_error}")
+                    # Last resort: Upload PDF directly
+                    try:
+                        uploaded_file = genai.upload_file(file_path)
+                        image = uploaded_file
+                    except:
+                        return None
+            else:
+                image = Image.open(file_path)
+            
+            # Create a detailed prompt for Gemini
+            prompt = """
+You are an expert at extracting structured data from wholesaler/pharmacy bills. Analyze this bill image and extract the following information in JSON format:
+
+1. **Bill Information:**
+   - bill_no: The invoice/bill number (e.g., "MPD/2024/0847", "APW/BLR/5632")
+   - wholesaler_name: The company name supplying the medicines
+   - purchase_date: Date in YYYY-MM-DD format
+
+2. **Medicine List:** Extract ALL medicines from the table with these fields for each:
+   - name: Medicine/product name
+   - salt_composition: Salt/generic name or composition
+   - batch_no: Batch number
+   - mfg_date: Manufacturing date (MM/YY format)
+   - exp_date: Expiry date (MM/YY format)
+   - quantity: Quantity purchased (as integer)
+   - cost_price: Unit price/rate per item (as decimal)
+   - mrp: MRP if available (optional, as decimal)
+   - rx_required: Boolean - Check if there is a checkmark (✓) or filled circle (●) or dot next to the medicine in the table. If YES, set to true. If NO checkmark/dot, set to false.
+
+3. **Total Amount:** The final grand total amount
+
+**IMPORTANT for rx_required field:**
+- Look carefully at each medicine row in the table
+- If you see a checkmark symbol (✓), filled circle (●), or any dot/marker next to the medicine name, set "rx_required": true
+- If there is NO such symbol, set "rx_required": false
+- The symbol usually indicates "prescription required"
+
+Return ONLY valid JSON in this exact structure:
+```json
+{
+  "bill_no": "string",
+  "wholesaler_name": "string", 
+  "purchase_date": "YYYY-MM-DD",
+  "medicines": [
+    {
+      "name": "string",
+      "salt_composition": "string",
+      "batch_no": "string",
+      "mfg_date": "MM/YY",
+      "exp_date": "MM/YY",
+      "quantity": integer,
+      "cost_price": decimal,
+      "mrp": decimal or null,
+      "rx_required": boolean
+    }
+  ],
+  "total_amount": decimal
+}
+```
+
+Extract data accurately. If a field is not visible, use null. Ensure all dates are properly formatted.
+"""
+            
+            # Generate content with the image
+            response = model.generate_content([prompt, image])
+            
+            # Parse the response - get complete text
+            response_text = response.text.strip()
+            
+            # Debug: print response length
+            print(f"Gemini response length: {len(response_text)} characters")
+            
+            # Extract JSON from markdown code blocks if present
+            if '```json' in response_text:
+                json_start = response_text.find('```json') + 7
+                json_end = response_text.rfind('```')  # Use rfind to get the last occurrence
+                if json_end > json_start:
+                    response_text = response_text[json_start:json_end].strip()
+                else:
+                    # No closing ```, just remove the opening
+                    response_text = response_text[json_start:].strip()
+            elif '```' in response_text:
+                json_start = response_text.find('```') + 3
+                json_end = response_text.rfind('```')
+                if json_end > json_start:
+                    response_text = response_text[json_start:json_end].strip()
+                else:
+                    # No closing ```, just remove the opening
+                    response_text = response_text[json_start:].strip()
+            
+            # Remove "json" at the start if it exists (sometimes Gemini adds it)
+            if response_text.startswith('json'):
+                response_text = response_text[4:].strip()
+            
+            # Remove any leading/trailing whitespace or newlines
+            response_text = response_text.strip()
+            
+            # Try to parse JSON
+            try:
+                extracted_data = json.loads(response_text)
+            except json.JSONDecodeError as json_err:
+                print(f"JSON Parse Error: {json_err}")
+                print(f"Full response text (first 500 chars):\n{response_text[:500]}")
+                return None
+            
+            print(f"✓ Gemini AI successfully extracted data from {os.path.basename(file_path)}")
+            return extracted_data
+            
+        except Exception as e:
+            print(f"✗ Gemini extraction failed: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            return None
     
     def extract_text_from_image(self, file_path: str) -> str:
         """Extract text from image or PDF using OCR"""
@@ -91,12 +253,103 @@ class OCRService:
         """
     
     def parse_wholesaler_bill(self, image_path: str) -> OCRExtractedData:
-        """Parse wholesaler bill and extract medicine data"""
+        """Parse wholesaler bill and extract medicine data - uses Gemini AI as fallback"""
         try:
+            # First, try traditional OCR extraction
+            print(f"Attempting OCR extraction for {os.path.basename(image_path)}...")
             extracted_text = self.extract_text_from_image(image_path)
-            return self._parse_extracted_text(extracted_text)
+            result = self._parse_extracted_text(extracted_text)
+            
+            # Check if extraction was successful AND not using mock data
+            # Mock data has bill_no starting with "INV-2025-" and wholesaler "MedSupply Distributors"
+            is_mock_data = (result.bill_no and result.bill_no.startswith("INV-2025-") and 
+                          "MedSupply Distributors" in str(result.wholesaler_name))
+            
+            if result.bill_no and len(result.medicines) > 0 and not is_mock_data:
+                print(f"✓ OCR extraction successful: {result.bill_no}")
+                return result
+            else:
+                if is_mock_data:
+                    print("✗ OCR returned mock data - trying Gemini AI for actual extraction...")
+                else:
+                    print("✗ OCR extraction incomplete or failed - trying Gemini AI...")
+                raise Exception("OCR extraction incomplete or mock data detected")
+                
         except Exception as e:
-            raise Exception(f"Bill parsing failed: {str(e)}")
+            # Fallback to Gemini AI if OCR fails
+            print(f"OCR failed: {str(e)}. Attempting Gemini AI extraction...")
+            gemini_data = self.extract_with_gemini(image_path)
+            
+            if gemini_data:
+                # Convert Gemini format to our OCRExtractedData format
+                return self._convert_gemini_to_ocr_data(gemini_data)
+            else:
+                # If Gemini also fails, raise error
+                raise Exception("Both OCR and Gemini AI extraction failed. Please ensure the bill image is clear and readable.")
+    
+    def _convert_gemini_to_ocr_data(self, gemini_data: dict) -> OCRExtractedData:
+        """Convert Gemini AI response to OCRExtractedData format"""
+        medicines = []
+        
+        for med in gemini_data.get('medicines', []):
+            # Parse expiry date to Python date object
+            exp_date_str = med.get('exp_date', '')
+            expiry_date = None
+            
+            if exp_date_str:
+                try:
+                    # Try MM/YY format
+                    if '/' in exp_date_str and len(exp_date_str.split('/')[-1]) == 2:
+                        month, year = exp_date_str.split('/')
+                        # Assume last day of the month
+                        from calendar import monthrange
+                        last_day = monthrange(int(f"20{year}"), int(month))[1]
+                        expiry_date = datetime(int(f"20{year}"), int(month), last_day).date()
+                    else:
+                        # Try other formats
+                        expiry_date = datetime.strptime(exp_date_str, '%m/%Y').date()
+                except:
+                    # Default to 2 years from now
+                    expiry_date = (datetime.now() + timedelta(days=730)).date()
+            else:
+                expiry_date = (datetime.now() + timedelta(days=730)).date()
+            
+            # Calculate cost_price_with_tax (assuming 18% GST)
+            cost_price_without_tax = float(med.get('cost_price', 0.0))
+            cost_price_with_tax = cost_price_without_tax * 1.18
+            
+            medicine_data = OCRResult(
+                medicine_name=med.get('name', ''),
+                salt_name=med.get('salt_composition', ''),
+                batch_no=med.get('batch_no', 'BATCH001'),
+                quantity=int(med.get('quantity', 0)),
+                cost_price_without_tax=cost_price_without_tax,
+                cost_price_with_tax=cost_price_with_tax,
+                mrp=float(med.get('mrp') or cost_price_with_tax * 1.3),  # Assume 30% margin if MRP not found
+                expiry_date=expiry_date,
+                manufacturer=None,
+                wholesaler_name=gemini_data.get('wholesaler_name'),
+                is_prescription_required=bool(med.get('rx_required', False))
+            )
+            medicines.append(medicine_data)
+        
+        # Parse purchase_date
+        purchase_date_str = gemini_data.get('purchase_date')
+        purchase_date = None
+        if purchase_date_str:
+            try:
+                purchase_date = datetime.strptime(purchase_date_str, '%Y-%m-%d').date()
+            except:
+                purchase_date = datetime.now().date()
+        else:
+            purchase_date = datetime.now().date()
+        
+        return OCRExtractedData(
+            medicines=medicines,
+            wholesaler_name=gemini_data.get('wholesaler_name', 'Unknown Wholesaler'),
+            bill_no=gemini_data.get('bill_no'),
+            purchase_date=purchase_date
+        )
     
     def _parse_extracted_text(self, text: str) -> OCRExtractedData:
         """Parse extracted text and structure medicine data"""
@@ -314,26 +567,69 @@ class OCRService:
         """Extract general bill information"""
         bill_info = {}
         
-        # Extract invoice number
-        invoice_match = re.search(r'Invoice No:\s*([A-Z0-9-]+)', text)
-        if invoice_match:
-            bill_info['bill_no'] = invoice_match.group(1)
+        # Try multiple patterns for invoice/bill number
+        invoice_patterns = [
+            r'Invoice No[:\s]*([A-Z0-9/-]+)',
+            r'Bill No[:\s]*([A-Z0-9/-]+)',
+            r'BILL NO[:\s]*([A-Z0-9/-]+)',
+            r'INV[:\s]*([A-Z0-9/-]+)',
+            r'Bill\s*#[:\s]*([A-Z0-9/-]+)',
+        ]
         
-        # Extract wholesaler name
-        wholesaler_match = re.search(r'(.*?Distributors.*?Ltd\.)', text)
-        if wholesaler_match:
-            bill_info['wholesaler_name'] = wholesaler_match.group(1).strip()
+        for pattern in invoice_patterns:
+            invoice_match = re.search(pattern, text, re.IGNORECASE)
+            if invoice_match:
+                bill_info['bill_no'] = invoice_match.group(1).strip()
+                break
         
-        # Extract date
-        date_match = re.search(r'Date:\s*(\d{2}-\w{3}-\d{4})', text)
-        if date_match:
-            try:
-                from datetime import datetime
-                date_str = date_match.group(1)
-                parsed_date = datetime.strptime(date_str, "%d-%b-%Y").date()
-                bill_info['purchase_date'] = parsed_date
-            except:
-                bill_info['purchase_date'] = datetime.now().date()
+        # If no bill number found, don't use fallback - let it be None
+        if 'bill_no' not in bill_info:
+            bill_info['bill_no'] = None
+        
+        # Try multiple patterns for wholesaler name
+        wholesaler_patterns = [
+            r'([A-Z][A-Za-z\s&]+(?:Distributors|Pharmacy|Suppliers|Wholesale|Medical|Healthcare).*?(?:Pvt\.?\s*Ltd\.?|Ltd\.?|Co\.?))',
+            r'([A-Z][A-Za-z\s&]+\s+(?:Pvt\.?\s*Ltd\.?|Ltd\.?|Co\.?))',
+        ]
+        
+        for pattern in wholesaler_patterns:
+            wholesaler_match = re.search(pattern, text, re.IGNORECASE)
+            if wholesaler_match:
+                bill_info['wholesaler_name'] = wholesaler_match.group(1).strip()
+                break
+        
+        # Extract date - try multiple formats
+        date_patterns = [
+            r'Date:\s*(\d{1,2}[-/]\w{3}[-/]\d{2,4})',
+            r'Date:\s*(\d{1,2}[-/]\d{1,2}[-/]\d{2,4})',
+            r'(\d{1,2}[-]\w{3}[-]\d{4})',
+        ]
+        
+        for pattern in date_patterns:
+            date_match = re.search(pattern, text, re.IGNORECASE)
+            if date_match:
+                try:
+                    from datetime import datetime
+                    date_str = date_match.group(1)
+                    
+                    # Try different date formats
+                    for fmt in ["%d-%b-%Y", "%d/%b/%Y", "%d-%m-%Y", "%d/%m/%Y", "%d-%m-%y", "%d/%m/%y"]:
+                        try:
+                            parsed_date = datetime.strptime(date_str, fmt).date()
+                            bill_info['purchase_date'] = parsed_date
+                            break
+                        except:
+                            continue
+                    
+                    if 'purchase_date' in bill_info:
+                        break
+                except:
+                    pass
+        
+        # If no date found, use current date
+        if 'purchase_date' not in bill_info:
+            from datetime import datetime
+            bill_info['purchase_date'] = datetime.now().date()
         
         return bill_info
 

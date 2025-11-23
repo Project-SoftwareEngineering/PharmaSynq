@@ -60,11 +60,11 @@ const DuplicateBillModal = ({ isOpen, onClose, onConfirm, duplicateInfo }) => {
                                     </div>
                                 )}
 
-                                <div className="mt-4 bg-blue-50 border-l-4 border-blue-400 p-3">
-                                    <p className="text-sm text-blue-700">
-                                        <strong>Do you want to continue?</strong>
+                                <div className="mt-4 bg-red-50 border-l-4 border-red-400 p-3">
+                                    <p className="text-sm text-red-700">
+                                        <strong>Cannot upload duplicate bill!</strong>
                                         <br />
-                                        If you continue, the duplicate bill and its items will be added to the inventory.
+                                        This bill number is already in the system. Please check your records or use a different bill.
                                     </p>
                                 </div>
                             </div>
@@ -74,17 +74,10 @@ const DuplicateBillModal = ({ isOpen, onClose, onConfirm, duplicateInfo }) => {
                     <div className="mt-5 sm:mt-4 sm:flex sm:flex-row-reverse">
                         <button
                             type="button"
-                            className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-yellow-600 text-base font-medium text-white hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 sm:ml-3 sm:w-auto sm:text-sm"
-                            onClick={onConfirm}
-                        >
-                            Yes, Continue Anyway
-                        </button>
-                        <button
-                            type="button"
-                            className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 sm:mt-0 sm:w-auto sm:text-sm"
+                            className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm"
                             onClick={onClose}
                         >
-                            Cancel
+                            OK
                         </button>
                     </div>
                 </div>

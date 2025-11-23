@@ -82,19 +82,32 @@ def upload_bill_for_ocr(
         # Extract data using OCR
         extracted_data = ocr_service.parse_wholesaler_bill(file_path)
         
+        # Check if bill number was extracted
+        if not extracted_data.bill_no:
+            # Clean up uploaded file
+            if os.path.exists(file_path):
+                try:
+                    os.remove(file_path)
+                except:
+                    pass
+            raise HTTPException(
+                status_code=400,
+                detail="Could not extract bill number from the uploaded file. Please ensure the bill has a clear, readable bill/invoice number."
+            )
+        
         # Check for duplicate bill number
         is_duplicate = False
         duplicate_info = None
-        if extracted_data.get("bill_no"):
+        if extracted_data.bill_no:
             existing_bills = db.query(WholesalerBill).filter(
-                WholesalerBill.bill_no == extracted_data["bill_no"]
+                WholesalerBill.bill_no == extracted_data.bill_no
             ).all()
             
             if existing_bills:
                 is_duplicate = True
                 duplicate_info = {
                     "count": len(existing_bills),
-                    "message": f"Warning: A bill with number '{extracted_data['bill_no']}' already exists in the system.",
+                    "message": f"Warning: A bill with number '{extracted_data.bill_no}' already exists in the system.",
                     "existing_bills": [
                         {
                             "id": bill.id,
@@ -106,8 +119,8 @@ def upload_bill_for_ocr(
                     ]
                 }
         
-        # Add duplicate information to the response
-        result = extracted_data.copy() if isinstance(extracted_data, dict) else extracted_data.dict()
+        # Convert Pydantic model to dict and add duplicate information
+        result = extracted_data.dict()
         result["is_duplicate"] = is_duplicate
         result["duplicate_info"] = duplicate_info
         result["uploaded_file_path"] = file_path  # Store for later use
